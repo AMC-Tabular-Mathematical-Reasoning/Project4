@@ -74,6 +74,13 @@ loaded from the folder where the session starts.
 - The `main` ruleset on GitHub requires a pull request, one approval from another team
   member and a green description check. Merges are squash merges.
 
+## Project plan
+
+- `PLAN.md` holds the research question, the scope, the task list and the open decisions.
+  Read it before starting a task, and stay within its scope.
+- The pull request that completes a task ticks it in `PLAN.md`; the one that settles an
+  open decision writes the decision there with its date.
+
 ## Experiments and findings
 
 - Every experiment gets its own file in `experiments/`, named `YYYY-MM-DD-short-name.md`

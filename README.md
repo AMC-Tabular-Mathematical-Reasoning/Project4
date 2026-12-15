@@ -1,8 +1,10 @@
 # Project4: Tabular Mathematical Reasoning
 
-Benchmarking Chain-of-Thought, Program-of-Thought and Text-to-SQL prompting on tabular
-math word problems ([TabMWP](https://github.com/lupantech/PromptPG)) with open-source
-LLMs: robustness to table perturbations and per-question method routing.
+Benchmarking four answer strategies (direct answer, Chain-of-Thought, Python, SQL) on
+tabular math word problems ([TabMWP](https://github.com/lupantech/PromptPG)) with an
+open-source LLM, and their robustness to controlled changes to the tables. Per-question
+routing between strategies is an optional extension. Plan and open decisions in
+[`PLAN.md`](PLAN.md).
 
 Course project, Language Models and Structured Data.
 
@@ -10,6 +12,8 @@ Course project, Language Models and Structured Data.
 
 | Path | Content |
 |------|---------|
+| `PLAN.md` | project plan: research question, scope, task list, open decisions |
+| `docs/` | original documents, such as the plan validated on 2026-12-13 |
 | `experiments/` | one file per experiment, and the catalogue of models used |
 | `FINDINGS.md` | curated results for the final presentation |
 | `CLAUDE.md` | team rules: branches, commits, reviews, pull requests |
