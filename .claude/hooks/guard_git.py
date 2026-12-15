@@ -12,6 +12,13 @@ Inside this repository:
 Reads the hook input (JSON) on stdin. Prints a "deny" decision when a rule is
 broken and nothing otherwise, so the command goes through the normal
 permission flow.
+
+The hook runs before the whole Bash command, so the repository state it reads
+is the state before the first chained command. Chained commands are therefore
+followed in order: a commit after a branch switch is checked against the new
+branch, and a push after a command that moves commits or branches (commit,
+switch, reset...) is refused, since what it would send cannot be checked.
+Shell redirections (2>&1, > file) are ignored when reading arguments.
 """
 import json
 import os
@@ -32,6 +39,9 @@ REVIEWER = "pr-reviewer"
 STAMP_NAME = "claude-review-stamp.json"
 
 SEPARATOR_CHARS = set("();|&\n")
+REDIRECT_CHARS = set("<>&|")
+FD_RE = re.compile(r"(^|[\s;&|()])\d+(?=[<>])")
+MOVING = {"commit", "merge", "rebase", "cherry-pick", "revert", "pull", "am", "reset", "update-ref"}
 WRAPPERS = {"command", "env", "nohup", "time", "sudo", "exec"}
 SHELLS = {"bash", "sh", "zsh"}
 GIT_GLOBAL_WITH_VALUE = {"-C", "-c", "--git-dir", "--work-tree", "--namespace", "--exec-path"}
@@ -59,16 +69,24 @@ def strip_heredocs(command):
     return HEREDOC_RE.sub(lambda m: "<<HEREDOC" + m.group("rest"), command)
 
 
+def is_redirect(token):
+    return set(token) <= REDIRECT_CHARS and ("<" in token or ">" in token)
+
+
 def split_segments(command):
-    lexer = shlex.shlex(command, posix=True, punctuation_chars="();<>|&\n")
+    lexer = shlex.shlex(FD_RE.sub(r"\1", command), posix=True, punctuation_chars="();<>|&\n")
     lexer.whitespace = " \t\r"
     lexer.whitespace_split = True
-    segments, current = [], []
+    segments, current, skip_target = [], [], False
     for token in lexer:
         if token and set(token) <= SEPARATOR_CHARS:
             if current:
                 segments.append(current)
-            current = []
+            current, skip_target = [], False
+        elif skip_target:
+            skip_target = False
+        elif is_redirect(token):
+            skip_target = True
         else:
             current.append(token)
     if current:
@@ -139,8 +157,36 @@ def new_branch_name(sub, rest):
     return positionals[0] if positionals else None
 
 
-def check_commit(repo):
-    branch = current_branch(repo)
+def switch_target(repo, sub, rest):
+    """Returns (switches, branch): whether the command changes the checked-out
+    branch, and the branch it lands on (None when it cannot be told)."""
+    name = new_branch_name(sub, rest)
+    if name is not None:
+        return True, name
+    if "-" in rest:
+        return True, None
+    positionals = [a for a in rest if not a.startswith("-")]
+    if sub == "switch":
+        if any(a in ("-d", "--detach", "-t", "--track") or a.startswith("--track=") for a in rest):
+            return True, None
+        return True, positionals[0] if positionals else None
+    if "--" in rest or len(positionals) != 1:
+        return False, None
+    if git(repo, "rev-parse", "--verify", "-q", "refs/heads/" + positionals[0]) is not None:
+        return True, positionals[0]
+    return True, None
+
+
+def check_commit(repo, state):
+    if state["switched"]:
+        branch = state["branch"]
+        if branch is None:
+            raise Denied(
+                "This command changes branch before committing, and the guard cannot tell which "
+                "branch the commit would land on. Run the switch and the commit as separate commands."
+            )
+    else:
+        branch = current_branch(repo)
     if branch is None:
         raise Denied("No branch is checked out (detached HEAD). Create a work branch before committing. " + BRANCH_HELP)
     if branch in PROTECTED:
@@ -217,18 +263,32 @@ def check_push(repo, rest):
             check_stamp(repo, source)
 
 
-def check_git(args, cwd, project):
+def check_git(args, cwd, project, state):
     repo, sub, rest = parse_git(args, cwd)
     if sub is None or not in_project(repo, project):
         return
     if sub == "commit":
-        check_commit(repo)
+        check_commit(repo, state)
     elif sub == "push":
+        if state["moved"]:
+            raise Denied(
+                "Run git push as a separate command. An earlier part of this command changes the "
+                "commits or the checked-out branch (commit, switch, reset...), so the guard cannot "
+                "check what this push would send."
+            )
         check_push(repo, rest)
     elif sub in ("switch", "checkout", "branch"):
         name = new_branch_name(sub, rest)
         if name is not None and not BRANCH_RE.match(name):
             raise Denied(f"Branch name '{name}' refused. " + BRANCH_HELP)
+        if sub == "branch":
+            state["moved"] = state["moved"] or name is not None
+        else:
+            switches, branch = switch_target(repo, sub, rest)
+            if switches:
+                state.update(moved=True, switched=True, branch=branch)
+    if sub in MOVING:
+        state["moved"] = True
 
 
 def check_gh(args):
@@ -253,7 +313,9 @@ def check_stamp_writer(tokens, agent):
         )
 
 
-def check_command(command, cwd, project, agent, depth=0):
+def check_command(command, cwd, project, agent, depth=0, state=None):
+    if state is None:
+        state = {"moved": False, "switched": False, "branch": None}
     for tokens in split_segments(command):
         tokens = strip_prefix(tokens)
         if not tokens:
@@ -264,9 +326,9 @@ def check_command(command, cwd, project, agent, depth=0):
         elif head in SHELLS and "-c" in tokens[1:] and depth < 3:
             i = tokens.index("-c")
             if i + 1 < len(tokens):
-                check_command(strip_heredocs(tokens[i + 1]), cwd, project, agent, depth + 1)
+                check_command(strip_heredocs(tokens[i + 1]), cwd, project, agent, depth + 1, state)
         elif head == "git":
-            check_git(tokens[1:], cwd, project)
+            check_git(tokens[1:], cwd, project, state)
         elif head == "gh":
             check_gh(tokens[1:])
         if any(t.endswith("review_stamp.py") for t in tokens):
