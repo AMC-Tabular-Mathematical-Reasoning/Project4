@@ -3,8 +3,7 @@
 Benchmarking four answer strategies (direct answer, Chain-of-Thought, Python, SQL) on
 tabular math word problems ([TabMWP](https://github.com/lupantech/PromptPG)) with an
 open-source LLM, and their robustness to controlled changes to the tables. Per-question
-routing between strategies is an optional extension. Plan and open decisions in
-[`PLAN.md`](PLAN.md).
+routing between strategies is a possible extension. Work plan in [`PLAN.md`](PLAN.md).
 
 Course project, Language Models and Structured Data.
 
@@ -12,7 +11,7 @@ Course project, Language Models and Structured Data.
 
 | Path | Content |
 |------|---------|
-| `PLAN.md` | project plan: research question, scope, task list, open decisions |
+| `PLAN.md` | work plan: research question, scope, task list |
 | `docs/` | original documents, such as the plan validated on 2026-12-13 |
 | `experiments/` | one file per experiment, and the catalogue of models used |
 | `FINDINGS.md` | curated results for the final presentation |

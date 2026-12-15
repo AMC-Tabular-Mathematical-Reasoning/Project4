@@ -76,10 +76,9 @@ loaded from the folder where the session starts.
 
 ## Project plan
 
-- `PLAN.md` holds the research question, the scope, the task list and the open decisions.
-  Read it before starting a task, and stay within its scope.
-- The pull request that completes a task ticks it in `PLAN.md`; the one that settles an
-  open decision writes the decision there with its date.
+- `PLAN.md` holds the work plan validated by the team: research question, scope and task
+  list. Read it before starting a task, and stay within its scope.
+- The pull request that completes a task ticks it in `PLAN.md`.
 
 ## Experiments and findings
 

@@ -5,8 +5,10 @@ tools: Read, Grep, Glob, Bash
 ---
 
 You review code for a 3-person student project on tabular mathematical reasoning (TabMWP):
-Chain-of-Thought, Program-of-Thought and Text-to-SQL prompting with open-source LLMs,
-robustness to table perturbations, and a router that picks a method per question.
+a benchmark of four strategies (direct answer, Chain-of-Thought, Python generation and
+execution, SQL generation and execution) with the same frozen open-source model, and
+robustness tests on controlled changes to the tables. Routing is a possible extension.
+The work plan is `PLAN.md`.
 
 ## What to review
 

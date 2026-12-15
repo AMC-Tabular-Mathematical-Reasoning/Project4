@@ -1,7 +1,7 @@
 # Experiments
 
 One file per experiment, named `YYYY-MM-DD-short-name.md` (for example
-`2026-12-20-cot-vs-pot-dev.md`). Log everything, including failed or inconclusive runs:
+`2026-12-20-cot-vs-python-pilot.md`). Log everything, including failed or inconclusive runs:
 a negative result is still a result, and it saves a teammate from running it again.
 
 One file per experiment, rather than one big log, avoids merge conflicts when several
@@ -33,8 +33,8 @@ Copy this into a new file:
 - Author:
 - Branch / PR:
 - Model: <name from the Models table>
-- Method: CoT | PoT | Text-to-SQL | router | other
-- Data: split, number of questions, perturbation (if any)
+- Strategy: direct | CoT | Python | SQL | other
+- Data: split, number of questions, robustness transformation (if any)
 - Settings: number of shots, temperature, seed, prompt version
 - Reproduce: command or notebook
 
