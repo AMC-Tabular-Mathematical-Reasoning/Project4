@@ -15,14 +15,13 @@ on GitHub.
    from work branches.
 2. `git fetch origin`, then compare `git rev-parse HEAD` with
    `git rev-parse origin/<branch>`. If they differ, stop and say the branch must be
-   reviewed by pr-reviewer and pushed first.
+   pushed first.
 3. Gather the material:
    - `git log --format='%h %s' origin/main..HEAD`
    - `git diff --stat origin/main...HEAD`, then `git diff origin/main...HEAD`
      (file by file if it is large)
    - `.github/pull_request_template.md`
    - new or changed files in `experiments/` and `FINDINGS.md`
-   - `python3 .claude/hooks/review_stamp.py show` for the last review (minor findings left)
 4. Title: imperative, at most 70 characters, says what the pull request brings
    (`Add CoT baseline on TabMWP dev split`). When updating, keep the existing title unless
    the scope changed.
@@ -33,7 +32,8 @@ on GitHub.
    - Results: key numbers with a link to the `experiments/` file, or "None".
    - Proposed for FINDINGS.md: a one-sentence claim with its evidence if a result is solid
      and worth presenting, or "None".
-   - Review notes: minor findings from pr-reviewer left unfixed and why, or "None".
+   - Review notes: findings from a review (teammate or pr-reviewer) left unfixed and why,
+     or "None".
    - Checklist: tick only what is true.
    Use only facts from the commits, the diff and the files: never invent results or tests
    that were not run. No Claude attribution (no "Generated with Claude Code", no

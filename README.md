@@ -1,8 +1,9 @@
 # Project4: Tabular Mathematical Reasoning
 
-Benchmarking Chain-of-Thought, Program-of-Thought and Text-to-SQL prompting on tabular
-math word problems ([TabMWP](https://github.com/lupantech/PromptPG)) with open-source
-LLMs: robustness to table perturbations and per-question method routing.
+Benchmarking four answer strategies (direct answer, Chain-of-Thought, Python, SQL) on
+tabular math word problems ([TabMWP](https://github.com/lupantech/PromptPG)) with an
+open-source LLM, and their robustness to controlled changes to the tables. Per-question
+routing between strategies is a possible extension. Work plan in [`PLAN.md`](PLAN.md).
 
 Course project, Language Models and Structured Data.
 
@@ -10,6 +11,8 @@ Course project, Language Models and Structured Data.
 
 | Path | Content |
 |------|---------|
+| `PLAN.md` | work plan: research question, scope, task list |
+| `docs/` | original documents, such as the plan validated on 2026-12-13 |
 | `experiments/` | one file per experiment, and the catalogue of models used |
 | `FINDINGS.md` | curated results for the final presentation |
 | `CLAUDE.md` | team rules: branches, commits, reviews, pull requests |
@@ -18,8 +21,8 @@ Course project, Language Models and Structured Data.
 
 ## Team workflow
 
-Work branch, small commits, review by the `pr-reviewer` agent, push, pull request with a
-filled description, approval by another team member, squash merge. Details in
+Work branch, small commits, push, pull request with a filled description, review and
+approval by another team member, squash merge. Details in
 [`CLAUDE.md`](CLAUDE.md).
 
 ## Using Claude Code on this repository
