@@ -221,3 +221,20 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+.venv/
+*_env/
+.ipynb_checkpoints/
+
+# --- Project4 ---
+# Data, model weights and large outputs stay out of git (see experiments/README.md)
+data/
+models/
+checkpoints/
+outputs/
+*.safetensors
+*.gguf
+*.pt
+*.pth
+*.ckpt
+# Personal Claude Code settings
+.claude/settings.local.json

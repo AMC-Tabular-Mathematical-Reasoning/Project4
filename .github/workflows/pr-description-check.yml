@@ -1,0 +1,41 @@
+name: PR description check
+
+on:
+  pull_request:
+    types: [opened, edited, reopened, synchronize]
+
+permissions:
+  contents: read
+
+jobs:
+  description:
+    name: PR description check
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check that Summary, Changes and How to test are filled
+        env:
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: |
+          python3 - <<'PY'
+          import os
+          import re
+          import sys
+
+          body = re.sub(r"<!--.*?-->", "", os.environ.get("PR_BODY") or "", flags=re.S)
+          sections = {}
+          for match in re.finditer(r"^##[ \t]+([^\n]+?)[ \t]*\n(.*?)(?=^##[ \t]|\Z)", body, flags=re.M | re.S):
+              sections[match.group(1).strip().lower()] = match.group(2)
+
+          placeholders = {"", "-", "*", "none", "n/a", "tbd", "todo"}
+          missing = []
+          for name in ("Summary", "Changes", "How to test"):
+              lines = [line.strip() for line in sections.get(name.lower(), "").splitlines()]
+              if not [line for line in lines if line.lower() not in placeholders]:
+                  missing.append(name)
+
+          if missing:
+              print("Empty or missing sections: " + ", ".join(missing))
+              print("Fill them in the pull request description (or run /pr-description in Claude Code).")
+              sys.exit(1)
+          print("Pull request description OK")
+          PY
