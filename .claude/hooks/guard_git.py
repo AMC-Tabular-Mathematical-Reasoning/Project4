@@ -4,10 +4,8 @@
 Inside this repository:
 - branch names must follow <type>/<short-description>;
 - no commit on main;
-- no push to main, no force push, and no push of a commit without a passing
-  review stamp written by the pr-reviewer agent;
-- Claude never merges, closes or approves a pull request;
-- only the pr-reviewer agent may write the review stamp.
+- no push to main and no force push;
+- Claude never merges, closes or approves a pull request.
 
 Reads the hook input (JSON) on stdin. Prints a "deny" decision when a rule is
 broken and nothing otherwise, so the command goes through the normal
@@ -16,8 +14,8 @@ permission flow.
 The hook runs before the whole Bash command, so the repository state it reads
 is the state before the first chained command. Chained commands are therefore
 followed in order: a commit after a branch switch is checked against the new
-branch, and a push after a command that moves commits or branches (commit,
-switch, reset...) is refused, since what it would send cannot be checked.
+branch, and a push after a branch switch is refused, since the branch it would
+push cannot be told before the command runs.
 Shell redirections (2>&1, > file) are ignored when reading arguments.
 """
 import json
@@ -32,16 +30,13 @@ BRANCH_RE = re.compile(r"^(?:%s)/[a-z0-9]+(?:[.-][a-z0-9]+)*$" % "|".join(BRANCH
 BRANCH_HELP = (
     "Branch names must be <type>/<short-description>, lowercase words separated by hyphens. "
     "Types: " + ", ".join(BRANCH_TYPES) + ". "
-    "Examples: feat/cot-baseline, exp/pot-vs-sql-qwen2.5, fix/table-parsing."
+    "Examples: feat/cot-baseline, exp/python-vs-sql-qwen2.5, fix/table-parsing."
 )
 PROTECTED = {"main", "master"}
-REVIEWER = "pr-reviewer"
-STAMP_NAME = "claude-review-stamp.json"
 
 SEPARATOR_CHARS = set("();|&\n")
 REDIRECT_CHARS = set("<>&|")
 FD_RE = re.compile(r"(^|[\s;&|()])\d+(?=[<>])")
-MOVING = {"commit", "merge", "rebase", "cherry-pick", "revert", "pull", "am", "reset", "update-ref"}
 WRAPPERS = {"command", "env", "nohup", "time", "sudo", "exec"}
 SHELLS = {"bash", "sh", "zsh"}
 GIT_GLOBAL_WITH_VALUE = {"-C", "-c", "--git-dir", "--work-tree", "--namespace", "--exec-path"}
@@ -52,7 +47,7 @@ HEREDOC_RE = re.compile(
     re.S,
 )
 RISKY_RE = re.compile(
-    r"\bgit\b[^\n]*\b(?:commit|push|switch|checkout|branch)\b|\bgh\b[^\n]*\bpr\b|review_stamp\.py"
+    r"\bgit\b[^\n]*\b(?:commit|push|switch|checkout|branch)\b|\bgh\b[^\n]*\bpr\b"
 )
 
 
@@ -196,30 +191,6 @@ def check_commit(repo, state):
         )
 
 
-def check_stamp(repo, source):
-    sha = git(repo, "rev-parse", "--verify", "-q", source + "^{commit}")
-    if sha is None:
-        raise Denied(f"Cannot resolve '{source}' to a commit: push an existing work branch.")
-    stamp = {}
-    try:
-        with open(os.path.join(git(repo, "rev-parse", "--absolute-git-dir"), STAMP_NAME)) as f:
-            stamp = json.load(f)
-    except (OSError, ValueError, TypeError):
-        pass
-    if stamp.get("commit") != sha:
-        last = (stamp.get("commit") or "none")[:7]
-        raise Denied(
-            f"Review required before push: commit {sha[:7]} has not been reviewed "
-            f"(last reviewed commit: {last}). Ask the pr-reviewer agent to review this branch, "
-            "fix any blocking finding, commit, then push again."
-        )
-    if stamp.get("verdict") != "pass":
-        raise Denied(
-            f"The review of commit {sha[:7]} found blocking problems: {stamp.get('summary', '')}. "
-            "Fix them, commit, ask the pr-reviewer agent for a new review, then push."
-        )
-
-
 def check_push(repo, rest):
     flags, positionals, i = [], [], 0
     while i < len(rest):
@@ -239,9 +210,9 @@ def check_push(repo, rest):
     branch = current_branch(repo)
     deleting = any(n in ("-d", "--delete") for n in names)
     refspecs = positionals[1:]
-    sources, targets = [], []
+    targets = []
     if not refspecs:
-        sources, targets = ["HEAD"], [branch]
+        targets = [branch]
     for spec in refspecs:
         if deleting:
             targets.append(spec)
@@ -249,8 +220,6 @@ def check_push(repo, rest):
         src, sep, dst = spec.partition(":")
         if not sep:
             dst = branch if src == "HEAD" else src
-        if src:
-            sources.append(src)
         targets.append(dst)
     for target in targets:
         name = target[len("refs/heads/"):] if target and target.startswith("refs/heads/") else target
@@ -258,9 +227,6 @@ def check_push(repo, rest):
             raise Denied("No branch is checked out (detached HEAD): push from a work branch.")
         if name in PROTECTED:
             raise Denied("Never push to main: push your work branch and open a pull request.")
-    if not deleting:
-        for source in sources:
-            check_stamp(repo, source)
 
 
 def check_git(args, cwd, project, state):
@@ -270,25 +236,20 @@ def check_git(args, cwd, project, state):
     if sub == "commit":
         check_commit(repo, state)
     elif sub == "push":
-        if state["moved"]:
+        if state["switched"]:
             raise Denied(
                 "Run git push as a separate command. An earlier part of this command changes the "
-                "commits or the checked-out branch (commit, switch, reset...), so the guard cannot "
-                "check what this push would send."
+                "checked-out branch, so the guard cannot tell which branch this push would send."
             )
         check_push(repo, rest)
     elif sub in ("switch", "checkout", "branch"):
         name = new_branch_name(sub, rest)
         if name is not None and not BRANCH_RE.match(name):
             raise Denied(f"Branch name '{name}' refused. " + BRANCH_HELP)
-        if sub == "branch":
-            state["moved"] = state["moved"] or name is not None
-        else:
+        if sub != "branch":
             switches, branch = switch_target(repo, sub, rest)
             if switches:
-                state.update(moved=True, switched=True, branch=branch)
-    if sub in MOVING:
-        state["moved"] = True
+                state.update(switched=True, branch=branch)
 
 
 def check_gh(args):
@@ -303,19 +264,9 @@ def check_gh(args):
         raise Denied("Merging pull requests is a human decision: a team member does it on GitHub.")
 
 
-def check_stamp_writer(tokens, agent):
-    i = next(i for i, t in enumerate(tokens) if t.endswith("review_stamp.py"))
-    action = tokens[i + 1] if i + 1 < len(tokens) else ""
-    if action in ("pass", "blocking") and agent != REVIEWER:
-        raise Denied(
-            "Only the pr-reviewer agent can write the review stamp. "
-            "Ask the pr-reviewer agent to review the branch instead."
-        )
-
-
-def check_command(command, cwd, project, agent, depth=0, state=None):
+def check_command(command, cwd, project, depth=0, state=None):
     if state is None:
-        state = {"moved": False, "switched": False, "branch": None}
+        state = {"switched": False, "branch": None}
     for tokens in split_segments(command):
         tokens = strip_prefix(tokens)
         if not tokens:
@@ -326,13 +277,11 @@ def check_command(command, cwd, project, agent, depth=0, state=None):
         elif head in SHELLS and "-c" in tokens[1:] and depth < 3:
             i = tokens.index("-c")
             if i + 1 < len(tokens):
-                check_command(strip_heredocs(tokens[i + 1]), cwd, project, agent, depth + 1, state)
+                check_command(strip_heredocs(tokens[i + 1]), cwd, project, depth + 1, state)
         elif head == "git":
             check_git(tokens[1:], cwd, project, state)
         elif head == "gh":
             check_gh(tokens[1:])
-        if any(t.endswith("review_stamp.py") for t in tokens):
-            check_stamp_writer(tokens, agent)
 
 
 def main():
@@ -343,14 +292,13 @@ def main():
     if data.get("tool_name") != "Bash":
         return
     command = (data.get("tool_input") or {}).get("command") or ""
-    if not re.search(r"\bgit\b|\bgh\b|review_stamp", command):
+    if not re.search(r"\bgit\b|\bgh\b", command):
         return
     cwd = data.get("cwd") or os.getcwd()
     project = os.environ.get("CLAUDE_PROJECT_DIR") or cwd
-    agent = data.get("agent_type") or ""
     try:
         try:
-            check_command(strip_heredocs(command), cwd, project, agent)
+            check_command(strip_heredocs(command), cwd, project)
         except ValueError:
             if RISKY_RE.search(command):
                 raise Denied(

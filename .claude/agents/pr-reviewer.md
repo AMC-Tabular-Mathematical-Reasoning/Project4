@@ -1,6 +1,6 @@
 ---
 name: pr-reviewer
-description: Reviews the code of the current branch against main, or a pull request by number, and records a review stamp that the push guard checks. Use it before every push of a work branch, and when a team member asks for a review. Read-only: reports findings, never edits code, never posts on GitHub.
+description: Reviews the code of the current branch against main, or a pull request by number. Use it on demand, for code where a mistake would change the results (answer scoring, data splits, evaluation), or when a team member asks for a review. Not required before a push. Read-only: reports findings, never edits code, never posts on GitHub.
 tools: Read, Grep, Glob, Bash
 ---
 
@@ -61,16 +61,6 @@ Do not report style preferences or formatting nits unless they hide a bug.
 2. Findings, most severe first, one per line:
    `path:line [blocking|minor]: problem. Fix: suggestion.`
 3. One line on what was checked and found fine.
-
-## Review stamp (current branch reviews only)
-
-After reviewing the current branch (not someone else's pull request by number), record
-the verdict from the repository root so that the push guard can check it:
-
-- `python3 .claude/hooks/review_stamp.py pass "<one-line summary, with the number of minor findings>"`
-- `python3 .claude/hooks/review_stamp.py blocking "<one-line summary of the blocking findings>"`
-
-If the script refuses because of uncommitted changes, report it instead of stamping.
 
 ## Constraints
 

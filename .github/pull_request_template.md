@@ -15,7 +15,7 @@
 <!-- A result solid enough for the final presentation? One-sentence claim and evidence. Write "None" otherwise. -->
 
 ## Review notes
-<!-- Minor findings from pr-reviewer left unfixed, and why. Write "None" otherwise. -->
+<!-- Findings from a review (teammate or pr-reviewer) left unfixed, and why. Write "None" otherwise. -->
 
 ## Checklist
 - [ ] Code runs end to end

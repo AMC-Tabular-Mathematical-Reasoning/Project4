@@ -21,8 +21,8 @@ Course project, Language Models and Structured Data.
 
 ## Team workflow
 
-Work branch, small commits, review by the `pr-reviewer` agent, push, pull request with a
-filled description, approval by another team member, squash merge. Details in
+Work branch, small commits, push, pull request with a filled description, review and
+approval by another team member, squash merge. Details in
 [`CLAUDE.md`](CLAUDE.md).
 
 ## Using Claude Code on this repository
