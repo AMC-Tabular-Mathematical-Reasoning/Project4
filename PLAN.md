@@ -1,7 +1,8 @@
 # Project plan
 
 Work plan validated by the team on 2026-12-13, from
-[`docs/Projet_4_TabMWP_plan_et_pitch.pdf`](docs/Projet_4_TabMWP_plan_et_pitch.pdf).
+[`docs/Projet_4_TabMWP_plan_et_pitch.pdf`](docs/Projet_4_TabMWP_plan_et_pitch.pdf),
+completed after review on 2026-12-15 (see [Changes since the validated plan](#changes-since-the-validated-plan)).
 This file is the version we keep up to date: tick a task in the pull request that
 completes it.
 
@@ -15,7 +16,7 @@ When should we favour natural language reasoning, Python or SQL?
 - Four strategies, run with the same open-source model: direct answer, Chain-of-Thought,
   Python generation and execution, SQL generation and execution.
 - The model stays frozen.
-- Few-shot is still to be discussed.
+- Zero-shot or few-shot is decided in step 0, before the pipelines are built.
 - Routing is a possible extension, depending on the results.
 - MATA is a working resource for the team: its paper and code can guide the
   implementation. The benchmark runs the four strategies separately, without its
@@ -31,6 +32,8 @@ When should we favour natural language reasoning, Python or SQL?
       installation instructions in the README.
 - [ ] Fix the four strategies: direct answer, CoT, Python generation and execution, SQL
       generation and execution.
+- [ ] Decide zero-shot or few-shot. If few-shot: examples from the train split only, and
+      the same number of examples for every strategy.
 
 ### 1. Prepare the data and the protocol (in parallel)
 
@@ -38,8 +41,15 @@ When should we favour natural language reasoning, Python or SQL?
 - [ ] Write the common loader that provides the question, the table and the options (if
       any), keeping the reference answers and solutions separate from the model inputs.
 - [ ] Keep the official splits and select the 50 validation questions of the pilot.
+- [ ] Fix the sizes of the validation and final test sets (full splits of 7,686
+      questions each, or subsets) according to the compute budget.
 - [ ] Install the dependencies, load the chosen model and check that a first call works.
 - [ ] Define the scoring rules: numbers, fractions, rounding, units and text answers.
+      Stay as close as possible to PromptPG's evaluation, so that our scores remain
+      comparable to published results.
+- [ ] Define the rule for attempts and corrections: how many attempts a Python or SQL
+      program gets when it fails, and whether the error message is sent back to the
+      model. The same rule for both, and the extra calls are counted in the cost.
 - [ ] Fix the common format of recorded results: id, strategy, answer, produced text or
       code, errors, duration and tokens.
 
@@ -68,22 +78,53 @@ When should we favour natural language reasoning, Python or SQL?
 ### 4. Build the robustness tests
 
 - [ ] Define and code the transformations: column permutations and numerical changes on
-      families of verifiable problems.
+      families of verifiable problems. Leave out tables whose column order carries
+      meaning, such as stem-and-leaf plots.
 - [ ] Check that the transformed tables are consistent, and recompute the expected
       answers with rules independent of the programs being evaluated.
+- [ ] Before using a recomputation rule on variants, check that it gives back the
+      reference answer on the original tables.
 - [ ] Link each variant to its original problem and keep the families in the same split.
+- [ ] Define the robustness measure, for example the share of answers correct on the
+      original problem that stay correct on its variants.
 - [ ] Adapt the launcher to run each strategy again on the modified tables.
 
 ### 5. Compare the methods, then finalise
 
 - [ ] Run the experiments on validation, with the common parameters.
-- [ ] Compare accuracy, robustness, cost, latency and execution failures.
-- [ ] Examine a sample of errors and explain the differences between methods.
+- [ ] Compare accuracy, robustness, cost, latency and execution failures, with confidence
+      intervals and paired comparisons (all strategies answer the same questions).
+- [ ] Examine a sample of errors and explain the differences between methods, sorting
+      them by origin: table reading, choice of operations, calculation, execution or
+      answer format.
 - [ ] Measure the complementarity and the possible potential of routing.
 - [ ] Freeze the protocol, run the final test and write up the results.
+
+### 6. Report and presentation
+
+- [ ] Check the expected report format and deadline, and the length of the final
+      presentation.
+- [ ] Write the report.
+- [ ] Prepare the slides and rehearse the final presentation.
 
 ## Resources
 
 - [MATA repository](https://github.com/AIDASLab/MATA)
 - [MATA paper](https://aclanthology.org/2026.findings-acl.1672/)
 - [TabMWP data](https://github.com/lupantech/PromptPG/tree/main/data/tabmwp)
+
+## Changes since the validated plan
+
+Added on 2026-12-15 after a review of the plan; everything else is the plan validated on
+2026-12-13.
+
+- Step 0: decide zero-shot or few-shot first, since it shapes every pipeline.
+- Step 1: fix the sizes of the validation and test sets; define the rule for attempts and
+  corrections (the plan referred to "agreed rules" without a task to agree on them); keep
+  the scoring close to PromptPG's for comparability.
+- Step 4: leave out tables where column order carries meaning (stem-and-leaf plots are
+  about 14 % of the 1,000-question test subset); check each recomputation rule on the
+  original tables; define the robustness measure.
+- Step 5: confidence intervals and paired comparisons; error categories taken from the
+  pitch (reading, operations, calculation) plus execution and format errors.
+- Step 6 (new): report and presentation, which carry the grade but were not in the plan.
