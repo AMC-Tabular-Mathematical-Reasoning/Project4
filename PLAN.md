@@ -16,8 +16,8 @@ When should we favour natural language reasoning, Python or SQL?
 - Four strategies, run with the same open-source model: direct answer, Chain-of-Thought,
   Python generation and execution, SQL generation and execution.
 - The model stays frozen.
-- Zero-shot or few-shot is decided in step 0, before the pipelines are built.
-- Routing is a possible extension, depending on the results.
+- All strategies start zero-shot. Few-shot and routing are possible extensions (step 7),
+  if time allows; routing also depends on the results.
 - MATA is a working resource for the team: its paper and code can guide the
   implementation. The benchmark runs the four strategies separately, without its
   scheduler or its confidence module.
@@ -32,8 +32,6 @@ When should we favour natural language reasoning, Python or SQL?
       installation instructions in the README.
 - [ ] Fix the four strategies: direct answer, CoT, Python generation and execution, SQL
       generation and execution.
-- [ ] Decide zero-shot or few-shot. If few-shot: examples from the train split only, and
-      the same number of examples for every strategy.
 
 ### 1. Prepare the data and the protocol (in parallel)
 
@@ -61,6 +59,8 @@ When should we favour natural language reasoning, Python or SQL?
       relevant MATA components if needed.
 - [ ] Make the strategies runnable separately and build a common launcher, to which the
       SQL pipeline is plugged.
+- [ ] Build the prompts so that examples can be added later (few-shot, step 7) without
+      changing the pipelines.
 - [ ] Write the script that compares the produced answers with the references and
       computes the metrics.
 - [ ] Check that every strategy receives the same information and applies the agreed
@@ -107,6 +107,14 @@ When should we favour natural language reasoning, Python or SQL?
 - [ ] Write the report.
 - [ ] Prepare the slides and rehearse the final presentation.
 
+### 7. Possible extensions, if time allows
+
+- [ ] Few-shot: rerun the strategies with examples from the train split only, the same
+      number for every strategy. Published TabMWP results are often few-shot, so this
+      also brings our scores closer to them.
+- [ ] Routing: build a router that picks a strategy per question, only if step 5 shows
+      enough complementarity.
+
 ## Resources
 
 - [MATA repository](https://github.com/AIDASLab/MATA)
@@ -118,7 +126,9 @@ When should we favour natural language reasoning, Python or SQL?
 Added on 2026-12-15 after a review of the plan; everything else is the plan validated on
 2026-12-13.
 
-- Step 0: decide zero-shot or few-shot first, since it shapes every pipeline.
+- Few-shot (left "to discuss" in the validated plan): all strategies start zero-shot, and
+  few-shot becomes an extension if time allows (decided on 2026-12-15). Step 2 builds the
+  prompts so that examples can be added later.
 - Step 1: fix the sizes of the validation and test sets; define the rule for attempts and
   corrections (the plan referred to "agreed rules" without a task to agree on them); keep
   the scoring close to PromptPG's for comparability.
@@ -128,3 +138,4 @@ Added on 2026-12-15 after a review of the plan; everything else is the plan vali
 - Step 5: confidence intervals and paired comparisons; error categories taken from the
   pitch (reading, operations, calculation) plus execution and format errors.
 - Step 6 (new): report and presentation, which carry the grade but were not in the plan.
+- Step 7 (new): the possible extensions, few-shot and routing, gathered as optional tasks.
