@@ -33,7 +33,7 @@ Copy this into a new file:
 - Author:
 - Branch / PR:
 - Model: <name from the Models table>
-- Strategy: direct | CoT | Python | SQL | other
+- Strategy: CoT | Python | SQL | other
 - Data: split, number of questions, robustness transformation (if any)
 - Settings: number of shots, temperature, seed, prompt version
 - Reproduce: command or notebook
