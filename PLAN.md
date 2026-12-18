@@ -13,13 +13,13 @@ When should we favour natural language reasoning, Python or SQL?
 ## Scope
 
 - The benchmark and the robustness tests are the core of the work.
-- Four strategies, run with the same open-source model: direct answer, Chain-of-Thought,
-  Python generation and execution, SQL generation and execution.
+- Three strategies, run with the same open-source model: Chain-of-Thought (CoT), Python
+  code generation and execution, SQL query generation and execution.
 - The model stays frozen.
-- All strategies start zero-shot. Few-shot and routing are possible extensions (step 7),
-  if time allows; routing also depends on the results.
+- All strategies start zero-shot. Few-shot, routing and an LLM judge are possible
+  extensions (step 7), if time allows; routing also depends on the results.
 - MATA is a working resource for the team: its paper and code can guide the
-  implementation. The benchmark runs the four strategies separately, without its
+  implementation. The benchmark runs the three strategies separately, without its
   scheduler or its confidence module.
 
 ## Tasks
@@ -30,8 +30,8 @@ When should we favour natural language reasoning, Python or SQL?
 - [x] Download TabMWP from the PromptPG repository (only to get the data).
 - [x] Choose a common open-source model and the runtime environment; write the
       installation instructions in the README.
-- [ ] Fix the four strategies: direct answer, CoT, Python generation and execution, SQL
-      generation and execution.
+- [x] Fix the three strategies: CoT, Python generation and execution, SQL generation and
+      execution.
 
 ### 1. Prepare the data and the protocol (in parallel)
 
@@ -51,12 +51,12 @@ When should we favour natural language reasoning, Python or SQL?
 - [ ] Fix the common format of recorded results: id, strategy, answer, produced text or
       code, errors, duration and tokens.
 
-### 2. Build the four pipelines (in parallel)
+### 2. Build the three pipelines (in parallel)
 
 - [ ] Convert the tables into SQL tables, then implement query generation and execution.
       MATA's code can serve as a technical reference.
-- [ ] Implement the CoT and Python strategies, then add the direct answer, drawing on
-      relevant MATA components if needed.
+- [ ] Implement the CoT and Python strategies, drawing on relevant MATA components if
+      needed.
 - [ ] Make the strategies runnable separately and build a common launcher, to which the
       SQL pipeline is plugged.
 - [ ] Build the prompts so that examples can be added later (few-shot, step 7) without
@@ -68,7 +68,7 @@ When should we favour natural language reasoning, Python or SQL?
 
 ### 3. Check the pilot
 
-- [ ] Run the four strategies on the same 50 questions.
+- [ ] Run the three strategies on the same 50 questions.
 - [ ] Fix table reading or conversion problems.
 - [ ] Fix problems with model calls, Python execution and result recording, and those of
       the SQL pipeline.
@@ -92,8 +92,9 @@ When should we favour natural language reasoning, Python or SQL?
 ### 5. Compare the methods, then finalise
 
 - [ ] Run the experiments on validation, with the common parameters.
-- [ ] Compare accuracy, robustness, cost, latency and execution failures, with confidence
-      intervals and paired comparisons (all strategies answer the same questions).
+- [ ] Compare accuracy, inference time and token consumption, and the robustness measured
+      on the transformations of step 4, with confidence intervals and paired comparisons
+      (all strategies answer the same questions).
 - [ ] Examine a sample of errors and explain the differences between methods, sorting
       them by origin: table reading, choice of operations, calculation, execution or
       answer format.
@@ -114,6 +115,8 @@ When should we favour natural language reasoning, Python or SQL?
       also brings our scores closer to them.
 - [ ] Routing: build a router that picks a strategy per question, only if step 5 shows
       enough complementarity.
+- [ ] LLM as a judge (bonus): use an LLM to evaluate the reasoning steps or the generated
+      code.
 
 ## Resources
 
@@ -139,3 +142,8 @@ Added on 2026-12-15 after a review of the plan; everything else is the plan vali
   pitch (reading, operations, calculation) plus execution and format errors.
 - Step 6 (new): report and presentation, which carry the grade but were not in the plan.
 - Step 7 (new): the possible extensions, few-shot and routing, gathered as optional tasks.
+- Strategies: the direct answer is dropped, the benchmark compares three strategies (CoT,
+  Python, SQL), as in the project abstract (decided on 2026-12-15).
+- Step 5: metrics aligned with the project abstract (accuracy, inference time, token
+  consumption, plus robustness).
+- Step 7: LLM as a judge added as a bonus idea.
