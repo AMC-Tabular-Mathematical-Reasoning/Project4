@@ -4,6 +4,22 @@
 
 Pour les données seules, arrête-toi à l'étape 3. Tu peux demander la mise à disposition du modèle et du dataset à l'équipe du cluster dès maintenant, avant d'installer le VPN.
 
+**Pour une équipe de trois**, privilégie une copie de TabMWP sur le cluster. Dans Git, partagez le [script de téléchargement](../scripts/download_tabmwp.py) et les tests. Les JSON et les poids restent hors du dépôt, conformément aux [règles du projet](../CLAUDE.md).
+
+## Où stocker les données et où calculer ?
+
+D'après la [documentation Storage de Télécom Paris](https://computing.telecom-paris.fr/docs/user-guide/storage/), le stockage NFS est visible depuis la passerelle et les nœuds de calcul. Chaque compte conserve ses propres droits sur les dossiers. Tous les jobs peuvent donc lire la même copie si le groupe y a accès.
+
+| Besoin | Ressource |
+|---|---|
+| Utiliser une copie publique | `$PUBLIC_DATA/datasets` pour les jeux publics et `$HF_PUBLIC` pour les ressources Hugging Face. Seul le support y ajoute des fichiers. |
+| Stocker le jeu de données commun | `/work/PROJECT/<projet>`, espace WORK de projet sur demande. |
+| Conserver le code et de petits fichiers personnels | `$HOME`, sauvegardé chaque semaine. |
+| Produire des sorties régénérables | SCRATCH sur demande. Les fichiers inutilisés pendant 30 jours sont supprimés. |
+| Archiver les résultats terminés | STORE sur demande. WORK, SCRATCH et STORE ne sont pas sauvegardés. |
+
+Changer de répertoire avec `cd` laisse le terminal sur le même nœud. Le lanceur soumet les jobs avec `sbatch`. Slurm attribue un nœud CPU pour `data`, `share` et `prepare`, puis un GPU pour `test 3090`. Chaque dossier sous `~/project4/runs/` contient le code d'un envoi. Les données restent à leur emplacement commun.
+
 ## 1. Se connecter depuis le Mac
 
 1. **Sur le réseau de l'école**, essaie d'ouvrir la [documentation du cluster](https://computing.telecom-paris.fr/). Si elle s'ouvre, passe directement à SSH.
@@ -28,11 +44,14 @@ ssh "$TP_LOGIN@gpu-gw.enst.fr"
 hostname
 whoami
 sinfo -s
+myquota
 module avail python 2>&1 | cat
+if [ -n "$PUBLIC_DATA" ]; then
+    ls "$PUBLIC_DATA/datasets"
+fi
 printf 'HF_PUBLIC=%s\n' "$HF_PUBLIC"
 if [ -n "$HF_PUBLIC" ]; then
-    ls "$HF_PUBLIC/models"
-    ls "$HF_PUBLIC/models/tablegpt/TableGPT2-7B"
+    grep -Ei 'tabmwp|promptpg|tablegpt' "$HF_PUBLIC/INDEX.md"
     ls "$HF_PUBLIC/datasets"
 fi
 ```
@@ -42,15 +61,30 @@ fi
 - L'espace est en lecture seule. Passe le chemin complet à `from_pretrained` pour le tokenizer et le modèle. Garde `HF_HOME` et `HF_HUB_CACHE` dans un espace personnel accessible en écriture. Ne copie aucun poids dans ton dépôt.
 - Le jeu retenu est [TabMWP dans PromptPG](https://github.com/lupantech/PromptPG/tree/main/data/tabmwp). C'est une source GitHub. Si une copie existe déjà, vérifie son origine et ses découpages avant de la réutiliser. `lupantech/PromptPG` est le nom du dépôt GitHub, pas un identifiant de dataset Hugging Face vérifié.
 
-**Réponse possible au message de l'équipe du cluster** — à envoyer toi-même, pour éviter de télécharger plusieurs fois les poids.
+**Demande au support** — si la copie publique manque, la [procédure de demande d'espace](https://computing.telecom-paris.fr/docs/user-guide/storage/#request-a-space) prévoit un espace WORK de projet. Le support confirme l'attribution, le chemin et le quota. Remplace les champs entre crochets. Le volume de 1 Go est une estimation pour les quatre JSON (environ 43 Mo), les variantes et de petits résultats, hors poids du modèle.
 
-> Bonjour, pour notre projet de raisonnement sur tableaux, nous prévoyons d'utiliser le modèle Hugging Face `tablegpt/TableGPT2-7B`. Pourriez-vous l'ajouter à l'espace partagé s'il n'y est pas déjà ? Pour TabMWP, nous utilisons les quatre fichiers JSON de [PromptPG](https://github.com/lupantech/PromptPG/tree/main/data/tabmwp) pour train, dev, test et les identifiants des splits. Avez-vous une copie partagée au format d'origine ? Sinon, pourriez-vous nous indiquer le chemin et le groupe d'un répertoire de projet accessible à nos trois comptes ? Merci !
+> **Objet — Storage request – WORK projet TabMWP**
+>
+> Bonjour,
+>
+> Pour notre projet étudiant de raisonnement sur tableaux, pourrions-nous obtenir un espace WORK commun aux trois comptes suivants ?
+>
+> - Identifiant du demandeur — [login Télécom]
+> - Projet — Project4 TabMWP
+> - Membres — [login 1], [login 2], [login 3]
+> - Usage — une copie des JSON officiels de [TabMWP](https://github.com/lupantech/PromptPG/tree/main/data/tabmwp), leurs variantes et nos résultats de validation
+> - Volume estimé — 1 Go
+> - Date de fin — [date de fin du projet]
+>
+> Si TabMWP existe déjà dans le catalogue public, pourriez-vous nous indiquer son chemin ? Pourriez-vous également ajouter le modèle `tablegpt/TableGPT2-7B` à l'espace Hugging Face partagé s'il est absent ?
+>
+> Merci beaucoup !
 
 Reviens sur le Mac avec `exit`.
 
 ## 3. Obtenir TabMWP sur le cluster
 
-**Sur le Mac**, ouvre un terminal à la racine de Project4. Le script [telecom.sh](../cluster/telecom.sh) appelle SSH et Slurm pour toi. Il utilise `TP_LOGIN` défini à l'étape 1. Tu peux refaire les vérifications sans ouvrir de session interactive.
+**Sur le Mac**, ouvre un terminal à la racine de Project4. Le script [telecom.sh](../cluster/telecom.sh) appelle SSH et Slurm pour toi. Il utilise `TP_LOGIN` défini à l'étape 1. La commande suivante vérifie les partitions, Python et le modèle. Vérifie aussi le catalogue général `$PUBLIC_DATA/datasets` et les quotas comme à l'étape 2.
 
 ```bash
 bash cluster/telecom.sh check
@@ -64,7 +98,7 @@ La commande `check` indique le chemin du modèle disponible. Si elle affiche `Ta
 
 | Espace | Qui peut y déposer les données ? | Action |
 |---|---|---|
-| `$HF_PUBLIC/datasets` | L'équipe du cluster | Demande la copie officielle et son chemin, puis utilise le cas A. |
+| `$PUBLIC_DATA/datasets` ou `$HF_PUBLIC/datasets` | L'équipe du cluster | Demande la copie officielle et son chemin, puis utilise le cas A. |
 | Dossier de projet attribué au groupe | La personne de l'équipe étudiante ayant le droit d'écriture | Une seule personne effectue le cas B. |
 | `~/project4/tabmwp` sur le cluster | Toi | Le cas C permet de démarrer en attendant l'accès partagé. |
 
@@ -107,7 +141,7 @@ Le job CPU crée le sous-dossier `tabmwp` avec lecture et accès pour le groupe.
 
 ### C. Tu n'as pas de chemin de groupe
 
-**Sur le Mac**, lance la commande suivante. Elle télécharge les fichiers uniquement sur le cluster, dans ton espace personnel si aucun raccourci n'a été créé.
+**Sur le Mac**, pour un premier essai sans attendre, une seule personne peut lancer la commande suivante. Elle télécharge les fichiers uniquement sur le cluster, dans son espace personnel si aucun raccourci n'a été créé. Les autres comptes attendent la copie commune ou peuvent faire de même s'ils doivent travailler immédiatement.
 
 ```bash
 bash cluster/telecom.sh data
