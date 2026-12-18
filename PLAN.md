@@ -27,10 +27,10 @@ When should we favour natural language reasoning, Python or SQL?
 ### 0. Set up the shared project
 
 - [x] Create our own shared repository; everyone clones this same repository.
-- [ ] Download TabMWP from the PromptPG repository (only to get the data).
-- [ ] Choose a common open-source model and the runtime environment; write the
+- [x] Download TabMWP from the PromptPG repository (only to get the data).
+- [x] Choose a common open-source model and the runtime environment; write the
       installation instructions in the README.
-- [ ] Fix the three strategies: CoT, Python generation and execution, SQL generation and
+- [x] Fix the three strategies: CoT, Python generation and execution, SQL generation and
       execution.
 
 ### 1. Prepare the data and the protocol (in parallel)
