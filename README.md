@@ -1,6 +1,6 @@
 # Project4: Tabular Mathematical Reasoning
 
-Benchmarking four answer strategies (direct answer, Chain-of-Thought, Python, SQL) on
+Benchmarking three answer strategies (Chain-of-Thought, Python, SQL) on
 tabular math word problems ([TabMWP](https://github.com/lupantech/PromptPG)) with an
 open-source LLM, and their robustness to controlled changes to the tables. Per-question
 routing between strategies is a possible extension. Work plan in [`PLAN.md`](PLAN.md).
