@@ -7,6 +7,20 @@ routing between strategies is a possible extension. Work plan in [`PLAN.md`](PLA
 
 Course project, Language Models and Structured Data.
 
+## First run on the Télécom Paris cluster
+
+Follow the [cluster guide in French](docs/cluster-telecom.md) for VPN access,
+SSH, shared storage and Slurm. From the repository root on your laptop, set
+`TP_LOGIN` to your Télécom username and run `bash cluster/telecom.sh check`.
+Choose a shared or private dataset location **before** running `data` or
+`prepare`. The latter installs Python dependencies on a CPU node. Once it
+finishes, `bash cluster/telecom.sh test 3090` submits a single TableGPT2 dev
+question if your GPU partition is named `3090`. Use the actual partition name
+from `sinfo -s`.
+
+Run the offline checks with `python3 -B -m unittest discover -s tests -b`.
+They use synthetic examples and require only the Python standard library.
+
 ## Repository layout
 
 | Path | Content |
