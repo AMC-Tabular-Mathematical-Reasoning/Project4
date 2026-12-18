@@ -31,19 +31,9 @@ if [[ ! ${TP_LOGIN:-} =~ ^[a-zA-Z0-9_][a-zA-Z0-9_.-]*$ ]]; then
     exit 2
 fi
 host="$TP_LOGIN@gpu-gw.enst.fr"
+cd "$(dirname "$0")/.."
 case "$action" in
-    check) exec ssh "$host" 'bash -l -s' <<'CHECK'
-hostname
-whoami
-sinfo -s
-module avail python
-echo "HF_PUBLIC=${HF_PUBLIC:-unset}"
-if [[ -n ${HF_PUBLIC:-} ]]; then
-    ls "$HF_PUBLIC/models/tablegpt/TableGPT2-7B"
-    ls "$HF_PUBLIC/datasets"
-fi
-CHECK
-        ;;
+    check) exec ssh "$host" 'bash -l -s -- check' < cluster/check.sh ;;
     status) exec ssh "$host" 'squeue -u "$USER"' ;;
     log) exec ssh "$host" "cat ~/project4/logs/$2.log" ;;
 esac
@@ -64,8 +54,9 @@ submit='
         cmp -s cluster/requirements.txt "$HOME/envs/project4-cu126/.ready" ||
             { echo "Run prepare first."; exit 1; }
         test -r "$root/tabmwp/problems_dev.json" || { echo "Missing dev data."; exit 1; }
-        test -r "${HF_PUBLIC:?Missing HF_PUBLIC}/models/tablegpt/TableGPT2-7B/config.json" ||
-            { echo "Ask support to add tablegpt/TableGPT2-7B to HF_PUBLIC."; exit 1; }
+        PROJECT4_MODEL_DIR=$(bash cluster/check.sh)
+        export PROJECT4_MODEL_DIR
+        echo "TableGPT2: $PROJECT4_MODEL_DIR"
         resources=(--gres=gpu:1 --time=00:15:00)
     elif [[ $1 == prepare ]]; then
         resources=(--cpus-per-task=2 --mem=8G --time=00:45:00)
@@ -76,7 +67,6 @@ submit='
         --output="$root/logs/%j.log" cluster/job.sh "$1" "${3:-}"
 '
 
-cd "$(dirname "$0")/.."
-COPYFILE_DISABLE=1 tar -cf - cluster/job.sh cluster/requirements.txt \
+COPYFILE_DISABLE=1 tar -cf - cluster/check.sh cluster/job.sh cluster/requirements.txt \
     scripts/download_tabmwp.py scripts/smoke_tablegpt.py |
     ssh "$host" "bash -lc '$submit' project4 $action $partition $team_dir"

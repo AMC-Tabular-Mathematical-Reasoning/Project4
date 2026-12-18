@@ -2,13 +2,13 @@
 # Slurm runs this from the source snapshot created by telecom.sh.
 set -e
 module purge
-module load python/3.11
+module load python/3.11.13
 set -u
 
 data="$HOME/project4/tabmwp"
 venv="$HOME/envs/project4-cu126"
 echo "Job $SLURM_JOB_ID on $(hostname) in $PWD"
-sha256sum cluster/job.sh cluster/requirements.txt scripts/*.py
+sha256sum cluster/check.sh cluster/job.sh cluster/requirements.txt scripts/*.py
 
 case "$1" in
     share)

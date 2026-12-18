@@ -2,6 +2,7 @@
 import io
 import os
 from pathlib import Path
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -59,6 +60,40 @@ class DownloadTests(unittest.TestCase):
 
 
 class SmokeTests(unittest.TestCase):
+    def test_gateway_prefers_public_and_skips_partial_cache(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            public = root / "models" / smoke.MODEL_ID
+            cache = root / "hub" / "models--tablegpt--TableGPT2-7B"
+            revision = "a" * 40
+            snapshot = cache / "snapshots" / revision
+            (cache / "refs").mkdir(parents=True)
+            (cache / "refs" / "main").write_text(revision)
+
+            def locate():
+                return subprocess.run(
+                    ["bash", "cluster/check.sh"], capture_output=True, text=True,
+                    env={"HOME": tmp, "HF_PUBLIC": tmp, "HF_HUB_CACHE": str(root / "hub")},
+                )
+
+            self.assertNotEqual(locate().returncode, 0)
+            for folder in (snapshot, public):
+                folder.mkdir(parents=True)
+                for name in ("config.json", "tokenizer.json", "tokenizer_config.json",
+                             "model.safetensors.index.json"):
+                    (folder / name).write_text("{}")
+                for i in range(1, 5):
+                    (folder / f"model-{i:05d}-of-00004.safetensors").write_bytes(b"mock")
+                selected = locate()
+                self.assertEqual(selected.returncode, 0, selected.stderr)
+                self.assertEqual(selected.stdout.strip(), str(folder))
+                with patch.dict(os.environ, PROJECT4_MODEL_DIR=selected.stdout.strip()):
+                    self.assertEqual(smoke.model_directory(), folder)
+            (public / "tokenizer.json").unlink()
+            self.assertEqual(locate().stdout.strip(), str(snapshot))
+            (snapshot / "model-00003-of-00004.safetensors").unlink()
+            self.assertNotEqual(locate().returncode, 0)
+
     def test_complete_table_and_choices_without_labels(self):
         problem = dict(table_title="Sales", table="A | 1\nB | 2", question="Sum?",
                        choices=["three", "four"], unit="EUR", answer="GOLD", solution="SECRET")
@@ -69,10 +104,10 @@ class SmokeTests(unittest.TestCase):
             self.assertNotIn(value, prompt)
 
     def test_only_dev_is_required(self):
-        with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, HF_PUBLIC=tmp):
+        with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, HF_PUBLIC=tmp, PROJECT4_MODEL_DIR=""):
             root = Path(tmp)
             with self.assertRaises(FileNotFoundError):
-                smoke.shared_model()
+                smoke.model_directory()
             folder = root / "models" / smoke.MODEL_ID
             folder.mkdir(parents=True)
             (folder / "config.json").touch()

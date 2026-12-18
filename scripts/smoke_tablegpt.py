@@ -1,4 +1,4 @@
-"""Generate a single zero-shot TabMWP dev answer using the shared TableGPT2 model."""
+"""Generate a single zero-shot TabMWP dev answer using an offline TableGPT2 copy."""
 import argparse
 import json
 import os
@@ -22,13 +22,15 @@ def build_prompt(problem):
     return "\n\n".join(parts)
 
 
-def shared_model():
-    root = os.environ.get("HF_PUBLIC")
-    if not root:
-        raise RuntimeError("HF_PUBLIC is unset. Check the cluster environment.")
-    folder = Path(root) / "models" / MODEL_ID
+def model_directory():
+    if os.environ.get("PROJECT4_MODEL_DIR"):
+        folder = Path(os.environ["PROJECT4_MODEL_DIR"])
+    elif os.environ.get("HF_PUBLIC"):
+        folder = Path(os.environ["HF_PUBLIC"]) / "models" / MODEL_ID
+    else:
+        raise RuntimeError("No offline TableGPT2 model configured.")
     if not (folder / "config.json").is_file():
-        raise FileNotFoundError(f"Missing shared model at {folder}. Ask cluster support.")
+        raise FileNotFoundError(f"Missing model at {folder}. Ask cluster support.")
     return folder
 
 
@@ -77,7 +79,7 @@ def generate(prompt, folder):
 
 
 def main(directory):
-    folder = shared_model()
+    folder = model_directory()
     with (directory / "problems_dev.json").open(encoding="utf-8") as source:
         dev = json.load(source)
     # Fixed example in the pinned file. The test split is never used for inference.

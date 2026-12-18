@@ -22,13 +22,13 @@ ssh "$TP_LOGIN@gpu-gw.enst.fr"
 
 ## 2. Vérifier les accès avant de réserver un GPU
 
-**Terminal après connexion SSH** — tu es sur la passerelle. Elle sert à inspecter les fichiers et à soumettre les calculs à Slurm. Lance les installations lourdes, les téléchargements et le modèle sur les nœuds de calcul.
+**Terminal après connexion SSH** — la passerelle `gpu-gw` sert à inspecter les fichiers et à soumettre les calculs à Slurm. Lance les installations lourdes, les téléchargements et le modèle sur les nœuds de calcul. Ferme la session après les vérifications avec `exit`. Si un écran affiche `lines 1-…` ou `(END)`, la touche `q` ramène à l'invite.
 
 ```bash
 hostname
 whoami
 sinfo -s
-module avail python
+module avail python 2>&1 | cat
 printf 'HF_PUBLIC=%s\n' "$HF_PUBLIC"
 if [ -n "$HF_PUBLIC" ]; then
     ls "$HF_PUBLIC/models"
@@ -56,7 +56,9 @@ Reviens sur le Mac avec `exit`.
 bash cluster/telecom.sh check
 ```
 
-Le nom de partition CPU utilisé par défaut est `CPU`. Si `sinfo` montre un nom différent, fais `export TP_CPU_PARTITION=nom_exact` sur le Mac avant de continuer.
+La vérification sur la passerelle a confirmé les noms `CPU`, `3090` et `P100`, le module `python/3.11.13` et le répertoire partagé `$HF_PUBLIC`. Utilise `myquota` sur la passerelle pour vérifier ton quota. Si la partition CPU change, fais `export TP_CPU_PARTITION=nom_exact` sur le Mac.
+
+La commande `check` indique le chemin du modèle disponible. Si elle affiche `TableGPT2-7B missing or incomplete`, tu peux quand même lancer la préparation sur CPU. Demande le modèle au support avant le test GPU.
 
 **Choisis un seul des trois cas.**
 
@@ -134,7 +136,7 @@ bash cluster/telecom.sh prepare
 
 Attends `Preparation OK` dans le journal du nouveau job. Celui-ci vérifie les données, puis installe l'environnement dans `~/envs/project4-cu126` sur le cluster. L'environnement et la copie privée éventuelle comptent dans le quota personnel. La copie du modèle sous `$HF_PUBLIC` est commune.
 
-Le [job Slurm](../cluster/job.sh) charge Python 3.11 et utilise [PyTorch 2.9.1 avec CUDA 12.6](https://pytorch.org/get-started/previous-versions/#v291) ainsi que les [versions des bibliothèques](../cluster/requirements.txt) fixées pour ce test. Les paquets PyTorch incluent le runtime CUDA. Aucun module CUDA supplémentaire n'est requis pour cette installation sans compilation. Ce choix reste à valider sur une machine de l'école.
+Le [job Slurm](../cluster/job.sh) charge Python 3.11.13 et utilise [PyTorch 2.9.1 avec CUDA 12.6](https://pytorch.org/get-started/previous-versions/#v291) ainsi que les [versions des bibliothèques](../cluster/requirements.txt) fixées pour ce test. Les paquets PyTorch incluent le runtime CUDA. Aucun module CUDA supplémentaire n'est requis pour cette installation sans compilation. Ce choix reste à valider sur une machine de l'école.
 
 ## 5. Essayer une question de validation
 
@@ -144,7 +146,7 @@ Le [job Slurm](../cluster/job.sh) charge Python 3.11 et utilise [PyTorch 2.9.1 a
 bash cluster/telecom.sh test 3090
 ```
 
-Le job demande un GPU pendant 15 minutes au maximum. Il lit le modèle et le tokenizer dans `$HF_PUBLIC/models/tablegpt/TableGPT2-7B`, en mode hors ligne. Si le modèle manque, contacte le support. Les poids restent sur le cluster.
+Le job demande un GPU pendant 15 minutes au maximum. Le lanceur cherche d'abord `$HF_PUBLIC/models/tablegpt/TableGPT2-7B`, puis la version `main` déjà présente dans ton [cache Hugging Face](https://huggingface.co/docs/huggingface_hub/en/guides/manage-cache) du cluster. Il vérifie la présence des [quatre fichiers de poids](https://huggingface.co/tablegpt/TableGPT2-7B/tree/main), de leur index et des fichiers de configuration et de tokenisation. Si aucun chemin ne convient, il s'arrête avant la soumission GPU. Aucun poids n'est téléchargé. Note le chemin affiché et utilise la même révision pour toutes les comparaisons.
 
 - **Premier choix** — RTX 3090, avec BF16 natif. La P100 est une solution de repli avec FP16. Le script teste une opération CUDA, puis vérifie la prise en charge native de BF16. Garde le même GPU et la même précision pour comparer les stratégies.
 - **Test** — [TableGPT2-7B](https://huggingface.co/tablegpt/TableGPT2-7B) en [4 bits](https://huggingface.co/docs/bitsandbytes/en/installation), une question fixe de validation, aucune démonstration. La table complète, le titre, la question, l'unité et les choix éventuels composent le message. Les réponses et solutions de référence restent séparées.
@@ -154,9 +156,9 @@ Le job demande un GPU pendant 15 minutes au maximum. Il lit le modèle et le tok
 
 Enregistre tes modifications sur le Mac. Relance uniquement `bash cluster/telecom.sh test 3090` avec la bonne partition. Si les dépendances ont changé, relance d'abord `prepare`. Évite de modifier l'environnement pendant un job en cours.
 
-Chaque envoi crée un dossier privé distinct sous `~/project4/runs/` et un journal dans `~/project4/logs/` sur le cluster. Le dossier contient les versions de paquets dans `environment.txt` après installation ou inférence. Les empreintes du code figurent dans le journal. La liste d'envoi est limitée aux quatre fichiers suivants.
+Chaque envoi crée un dossier privé distinct sous `~/project4/runs/` et un journal dans `~/project4/logs/` sur le cluster. Le dossier contient les versions de paquets dans `environment.txt` après installation ou inférence. Les empreintes du code figurent dans le journal. La liste d'envoi est limitée aux cinq fichiers suivants.
 
-- `cluster/job.sh` et `cluster/requirements.txt`
+- `cluster/check.sh`, `cluster/job.sh` et `cluster/requirements.txt`
 - `scripts/download_tabmwp.py` et `scripts/smoke_tablegpt.py`
 
 Si tu ajoutes un module Python nécessaire au test, ajoute aussi son chemin à la commande `tar` du lanceur. La liste exclut le dépôt Git, les secrets, les documents et les données. Pour préparer une expérience publiée, conserve un commit reproductible et suis les [règles de l'équipe](../CLAUDE.md).
